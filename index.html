@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sinfdoshlar PRO POS v3.2</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <style>
+        :root {
+            --primary: #4361ee; --success: #10b981; --danger: #ef4444; 
+            --warning: #f59e0b; --dark: #0f172a; --bg: #f1f5f9; --vip: #7209b7;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg); margin: 0; color: var(--dark); overflow-x: hidden; }
+        .btn { padding: 12px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+        .btn-p { background: var(--primary); color: white; }
+        .btn-s { background: var(--success); color: white; }
+        .btn-d { background: var(--danger); color: white; }
+        .btn-w { background: var(--warning); color: white; }
+        
+        header { background: var(--dark); color: white; padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; padding: 15px; }
+        
+        .card { background: white; border-radius: 15px; padding: 15px; text-align: center; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); cursor: pointer; border: 2px solid transparent; }
+        .card.active { border-color: var(--danger); background: #fee2e2; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.8; } 100% { opacity: 1; } }
+
+        .modal { position: fixed; inset: 0; background: white; z-index: 1000; display: none; flex-direction: column; }
+        .admin-section { padding: 15px; border-bottom: 8px solid #f1f5f9; }
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .stat-box { background: white; padding: 12px; border-radius: 10px; border: 1px solid #e2e8f0; }
+        
+        input, select { width: 100%; padding: 12px; margin: 5px 0; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+        .flex { display: flex; gap: 10px; align-items: center; }
+        .item-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
+        .scroll { overflow-y: auto; flex: 1; }
+        .qty-btn { width: 30px; height: 30px; border-radius: 5px; border: 1px solid #ddd; background: #fff; font-weight: bold; }
+        .stop-list { opacity: 0.5; filter: grayscale(1); pointer-events: none; }
+    </style>
+</head>
+<body onload="initApp()">
+
+    <div id="auth-screen" style="position:fixed; inset:0; background:var(--dark); z-index:2000; display:flex; align-items:center; justify-content:center; flex-direction:column; color:white;">
+        <h2>SINFDOSHLAR PRO</h2>
+        <div id="pin-view" style="font-size:35px; margin-bottom:20px; color:var(--success); letter-spacing: 10px;">____</div>
+        <div class="grid" style="grid-template-columns:repeat(3, 80px);">
+            <button class="btn" style="background:#334155;color:white;font-size:20px" onclick="addPin('1')">1</button>
+            <button class="btn" style="background:#334155;color:white;font-size:20px" onclick="addPin('2')">2</button>
+            <button class="btn" style="background:#334155;color:white;font-size:20px" onclick="addPin('3')">3</button>
+            <button class="btn" style="background:#334155;color:white;font-size:20px" onclick="addPin('4')">4</button>
+            <button class="btn" style="background:#334155;color:white;font-size:20px" onclick="addPin('5')">5</button>
+            <button class="btn" style="background:#334155;color:white;font-size:20px" onclick="addPin('6')">6</button>
+            <button class="btn" style="background:#334155;color:white;font-size:20px" onclick="addPin('7')">7</button>
+            <button class="btn" style="background:#334155;color:white;font-size:20px" onclick="addPin('8')">8</button>
+            <button class="btn" style="background:#334155;color:white;font-size:20px" onclick="addPin('9')">9</button>
+            <button class="btn btn-d" onclick="pin=''; document.getElementById('pin-view').innerText='____'">C</button>
+            <button class="btn" style="background:#334155;color:white;font-size:20px" onclick="addPin('0')">0</button>
+            <button class="btn btn-s" onclick="login()">OK</button>
+        </div>
+    </div>
+
+    <div id="app" style="display:none;">
+        <header>
+            <div><b id="u-name">...</b><br><button id="adm-key" class="btn-p" style="font-size:10px; padding:2px 8px; display:none;" onclick="openAdmin()">MENYU / HISOBOT ⚙️</button></div>
+            <div style="text-align:right"><span id="clock">00:00</span><br><small id="date"></small></div>
+        </header>
+
+        <div style="padding:10px; display:flex; gap:8px; overflow-x:auto; background:white; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
+            <button class="btn btn-p" onclick="filterTables('all')">Hammasi</button>
+            <button class="btn btn-s" onclick="filterTables('cabin')">Kabina</button>
+            <button class="btn btn-v" style="background:var(--vip);color:white" onclick="filterTables('divan')">Divan</button>
+            <button class="btn btn-w" style="color:white" onclick="filterTables('outside')">Tashqari</button>
+        </div>
+
+        <div id="tables-grid" class="grid"></div>
+    </div>
+
+    <div id="order-modal" class="modal">
+        <div style="background:var(--dark); color:white; padding:15px; display:flex; justify-content:space-between; align-items:center;">
+            <b id="active-table-id">STOL</b>
+            <button onclick="closeModal('order-modal')" style="background:none; border:none; color:white; font-size:25px;">✕</button>
+        </div>
+        <div style="display:flex; flex:1; overflow:hidden;">
+            <div style="width:45%; overflow-y:auto; border-right:2px solid #eee; padding:10px; background:#fff;" id="menu-list"></div>
+            <div style="flex:1; padding:15px; background:#f8fafc; display:flex; flex-direction:column;">
+                <div id="receipt" style="background:white; padding:15px; border-radius:10px; font-family:monospace; box-shadow: 0 2px 10px rgba(0,0,0,0.05); flex:1; overflow-y:auto;">
+                    <center><b>*** SINFDOSHLAR ***</b></center><hr>
+                    <div id="items-list"></div>
+                    <hr>
+                    <div class="flex" style="justify-content:space-between">
+                        <span>Odam:</span>
+                        <input type="number" id="guest-count" value="1" style="width:70px; text-align:center;" onchange="updateGuest()">
+                    </div>
+                    <div id="bill-summary"></div>
+                </div>
+                <div id="payment-ops" style="margin-top:15px; display:none; border-top: 2px dashed #ccc; padding-top: 10px;">
+                    <div class="flex">
+                        <button class="btn btn-s" style="flex:1" onclick="finalize(true)">💵 NAQD</button>
+                        <button class="btn btn-p" style="flex:1" onclick="finalize(false)">💳 KARTA</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div style="padding:15px; background:white; display:flex; gap:10px; border-top:1px solid #eee;">
+            <button class="btn btn-p" id="chef-send-btn" style="flex:1" onclick="sendToChef()">OSHPAZGA YUBORISH ➔</button>
+            <button class="btn btn-w" id="pay-btn-staff" style="flex:1; display:none; color:white" onclick="document.getElementById('payment-ops').style.display='block'">TO'LOVNI YOPISH</button>
+        </div>
+    </div>
+
+    <div id="admin-panel" class="modal">
+        <div style="background:var(--dark); color:white; padding:15px; display:flex; justify-content:space-between; align-items:center;">
+            <b>BOSHQARUV PANELI</b>
+            <button onclick="closeModal('admin-panel')" style="background:none; border:none; color:white; font-size:25px;">✕</button>
+        </div>
+        <div class="scroll">
+            <div id="stats-section" class="admin-section">
+                <h4>📊 Hisobot</h4>
+                <div class="stat-grid">
+                    <div class="stat-box">Bugun Savdo:<br><b id="st-day">0</b></div>
+                    <div class="stat-box">Kassada Naqd:<br><b id="st-cash" style="color:var(--success)">0</b></div>
+                    <div class="stat-box">Xarajatlar:<br><b id="st-exp">0</b></div>
+                    <div class="stat-box">Sof Foyda:<br><b id="st-profit" style="color:var(--primary)">0</b></div>
+                </div>
+                <button class="btn btn-s" style="width:100%; margin-top:10px" onclick="sendReportToTg()">TG HISOBOT</button>
+            </div>
+
+            <div id="kassa-section" class="admin-section">
+                <h4>💰 Kassa (Kirim/Chiqim)</h4>
+                <div class="flex">
+                    <input type="text" id="k-desc" placeholder="Izoh (Sabab)">
+                    <input type="number" id="k-sum" placeholder="Summa">
+                </div>
+                <div class="flex" style="margin-top:10px">
+                    <button class="btn btn-s" style="flex:1" onclick="addKassa('in')">KIRIM (+)</button>
+                    <button class="btn btn-d" style="flex:1" onclick="addKassa('out')">CHIQIM (-)</button>
+                </div>
+                <div id="kassa-history" style="max-height:150px; overflow-y:auto; margin-top:10px; font-size:12px;"></div>
+            </div>
+
+            <div class="admin-section">
+                <h4>🍴 Menyuni Boshqarish</h4>
+                <div id="admin-menu-add" style="background:#eee; padding:10px; border-radius:8px; margin-bottom:10px;">
+                    <input type="text" id="m-name" placeholder="Taom nomi">
+                    <input type="number" id="m-price" placeholder="Narxi">
+                    <button class="btn btn-s" style="width:100%" onclick="addMenuItem()">+ TAOM QO'SHISH</button>
+                </div>
+                <div id="admin-menu-list"></div>
+            </div>
+
+            <div id="staff-section" class="admin-section">
+                <h4>👥 Xodimlar</h4>
+                <div style="background:#f8fafc; padding:10px; border-radius:10px; border:1px solid #e2e8f0;">
+                    <input type="text" id="st-name" placeholder="Ism">
+                    <input type="text" id="st-pin" placeholder="PIN (4 raqam)">
+                    <input type="text" id="st-tg" placeholder="Telegram ID">
+                    <select id="st-role">
+                        <option value="waiter">Ofitsiant</option>
+                        <option value="kassir">Kassir</option>
+                        <option value="chef">Oshpaz</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                    <button class="btn btn-s" style="width:100%; margin-top:5px;" onclick="addStaff()">XODIMNI QO'SHISH</button>
+                </div>
+                <div id="staff-list" style="margin-top:15px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // KONFIGURATSIYA (O'zingiznikini qo'ying)
+        const firebaseConfig = {
+            apiKey: "AT5Vm3ZrUg98s9kBue2g9YjnwK4kFKhQw3",
+            authDomain: "my-choyxona.firebaseapp.com",
+            databaseURL: "https://my-choyxona-default-rtdb.firebaseio.com",
+            projectId: "my-choyxona",
+            storageBucket: "my-choyxona.firebasestorage.app",
+            messagingSenderId: "904706459193",
+            appId: "1:904706459193:web:bad2a1736a08b810c62fe8"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const rdb = firebase.database();
+
+        const TG_TOKEN = "8508428097:AAF1EhxK_I1x8ccn7eR4Kd9KHwaGFQKz5Sk";
+        const TG_CHAT_ID = "6392006706"; 
+        const TG_CHEF_ID = "                        "; 
+
+        let pin = "";
+        let user = null;
+        let activeT = null;
+        let db = { staff: {"7777": {name: "Asosiy Admin", role: "admin", tgId: ""}}, tables: {}, menu: [], sales: [], kassa: [] };
+
+        function initApp() {
+            rdb.ref('sinfdosh_db').on('value', (snapshot) => {
+                const data = snapshot.val();
+                if(data) {
+                    db = data;
+                    if(!db.staff) db.staff = {"7777": {name: "Asosiy Admin", role: "admin", tgId: ""}};
+                    renderTables();
+                    if(activeT) renderReceipt();
+                    if(document.getElementById('admin-panel').style.display === 'flex') renderAdminAll();
+                }
+            });
+            setInterval(() => {
+                const n = new Date();
+                document.getElementById('clock').innerText = n.toLocaleTimeString('uz-UZ', {hour12:false});
+                document.getElementById('date').innerText = n.toLocaleDateString('uz-UZ');
+            }, 1000);
+        }
+
+        function save() { rdb.ref('sinfdosh_db').set(db); }
+
+        function addPin(num) {
+            if(pin.length < 4) pin += num;
+            document.getElementById('pin-view').innerText = "*".repeat(pin.length) + "_".repeat(4-pin.length);
+        }
+
+        function login() {
+            if(db.staff[pin]) {
+                user = db.staff[pin];
+                user.pin = pin; 
+                document.getElementById('auth-screen').style.display = 'none';
+                document.getElementById('app').style.display = 'block';
+                document.getElementById('u-name').innerText = user.name + " (" + user.role + ")";
+                
+                // Rollarga ko'ra panelni ochish
+                if(user.role !== 'waiter') {
+                    document.getElementById('adm-key').style.display = 'inline-block';
+                } else {
+                    document.getElementById('adm-key').style.display = 'none';
+                }
+                
+                renderTables();
+                pin = "";
+            } else {
+                alert("PIN xato!"); pin = ""; document.getElementById('pin-view').innerText = "____";
+            }
+        }
+
+        function renderTables() {
+            const grid = document.getElementById('tables-grid');
+            grid.innerHTML = "";
+            const layout = [{id: 'K', count: 12, type: 'cabin'}, {id: 'D', count: 5, type: 'divan'}, {id: 'T', count: 8, type: 'outside'}];
+            layout.forEach(l => {
+                for(let i=1; i<=l.count; i++){
+                    const tid = l.id + "-" + i;
+                    const isBusy = db.tables[tid];
+                    const div = document.createElement('div');
+                    div.className = `card ${isBusy ? 'active' : ''}`;
+                    div.dataset.type = l.type;
+                    div.innerHTML = `<b>${tid}</b><br><small>${isBusy ? calculateTotal(tid).toLocaleString() : 'BO\'SH'}</small>`;
+                    div.onclick = () => openTable(tid);
+                    grid.appendChild(div);
+                }
+            });
+        }
+
+        function calculateTotal(tid) {
+            const t = db.tables[tid];
+            if(!t || !t.items) return 0;
+            return t.items.reduce((a, b) => a + (b.p * b.q), 0) + (t.guests * 3000);
+        }
+
+        function openTable(id) {
+            activeT = id;
+            if(!db.tables[id]) db.tables[id] = { items: [], guests: 1, waiter: user.name, waiterPin: user.pin };
+            
+            document.getElementById('order-modal').style.display = 'flex';
+            document.getElementById('active-table-id').innerText = "STOL: " + id;
+            document.getElementById('guest-count').value = db.tables[id].guests;
+            
+            // Tugmalarni cheklash
+            const isCanPay = (user.role === 'admin' || user.role === 'kassir');
+            document.getElementById('pay-btn-staff').style.display = isCanPay ? 'block' : 'none';
+            document.getElementById('chef-send-btn').style.display = (user.role !== 'chef' && user.role !== 'kassir') ? 'block' : 'none';
+            
+            renderMenu(); renderReceipt();
+        }
+
+        function renderMenu() {
+            const cont = document.getElementById('menu-list');
+            cont.innerHTML = (db.menu || []).map((m, i) => `
+                <div class="btn ${m.stop ? 'stop-list' : ''}" style="background:white; border:1px solid #ddd; width:100%; margin-bottom:5px; text-align:left;" onclick="addToOrder(${i})">
+                    <div><b>${m.n}</b><br><small>${m.p.toLocaleString()} sum</small></div>
+                </div>
+            `).join('');
+        }
+
+        function addToOrder(i) {
+            if(user.role === 'chef') return;
+            const m = db.menu[i];
+            const table = db.tables[activeT];
+            const exist = table.items.find(it => it.n === m.n && !it.sent);
+            if(exist) exist.q++; 
+            else table.items.push({...m, q: 1, sent: false});
+            save();
+        }
+
+        function renderReceipt() {
+            const t = db.tables[activeT];
+            const cont = document.getElementById('items-list');
+            const canEdit = (user.role === 'admin' || user.role === 'kassir' || user.role === 'waiter');
+
+            cont.innerHTML = t.items.map((it, idx) => `
+                <div class="item-row">
+                    <span>${it.sent ? '✅' : '⏳'} ${it.n}</span>
+                    <div class="flex">
+                        ${canEdit ? `
+                            <button class="qty-btn" onclick="changeQty(${idx}, -1)">-</button>
+                            <b>${it.q}</b>
+                            <button class="qty-btn" onclick="changeQty(${idx}, 1)">+</button>
+                            <button onclick="removeItem(${idx})" style="color:red; border:none; background:none">✕</button>
+                        ` : `<b>${it.q}</b>`}
+                    </div>
+                </div>
+            `).join('');
+            
+            const subtotal = t.items.reduce((a,b) => a + (b.p * b.q), 0);
+            const service = t.guests * 3000;
+            document.getElementById('bill-summary').innerHTML = `
+                <div class="item-row"><span>Xizmat:</span><b>${service.toLocaleString()}</b></div>
+                <div class="item-row" style="color:red; font-size:18px"><span>JAMI:</span><b>${(subtotal+service).toLocaleString()}</b></div>
+            `;
+        }
+
+        function changeQty(idx, d) {
+            const it = db.tables[activeT].items[idx];
+            it.q = Math.max(0, it.q + d);
+            if(it.q === 0) removeItem(idx);
+            save();
+        }
+
+        function removeItem(idx) { db.tables[activeT].items.splice(idx, 1); save(); }
+        function updateGuest() { db.tables[activeT].guests = parseInt(document.getElementById('guest-count').value); save(); }
+
+        async function sendToChef() {
+            const t = db.tables[activeT];
+            const unsent = t.items.filter(it => !it.sent);
+            if(unsent.length === 0) return alert("Yangi buyurtma yo'q!");
+
+            let msg = `👨‍🍳 <b>BUYURTMA: ${activeT}</b>\n👤 Ofitsiant: ${user.name}\n---\n`;
+            unsent.forEach(it => { msg += `• ${it.n} x ${it.q}\n`; it.sent = true; });
+
+            await sendTg(TG_CHEF_ID, msg);
+            if(user.tgId) await sendTg(user.tgId, msg); // Ofitsiantning o'ziga boradi
+
+            save();
+            alert("Yuborildi!");
+        }
+
+        async function finalize(isCash) {
+            const total = calculateTotal(activeT);
+            db.sales.push({
+                table: activeT, total: total, method: isCash ? 'Naqd' : 'Karta', date: new Date().toISOString()
+            });
+            db.tables[activeT] = null;
+            save();
+            closeModal('order-modal');
+        }
+
+        function renderAdminAll() {
+            // Huquqlarni tekshirish
+            document.getElementById('staff-section').style.display = (user.role === 'admin') ? 'block' : 'none';
+            document.getElementById('kassa-section').style.display = (user.role === 'admin' || user.role === 'kassir') ? 'block' : 'none';
+            document.getElementById('stats-section').style.display = (user.role === 'admin' || user.role === 'kassir') ? 'block' : 'none';
+            document.getElementById('admin-menu-add').style.display = (user.role === 'admin') ? 'block' : 'none';
+
+            renderAdminStats();
+            renderAdminMenu();
+            renderStaff();
+            renderKassaHistory();
+        }
+
+        function renderAdminStats() {
+            const today = new Date().toDateString();
+            const todaySales = (db.sales || []).filter(s => new Date(s.date).toDateString() === today);
+            const savdo = todaySales.reduce((a,b) => a + b.total, 0);
+            const kassaToday = (db.kassa || []).filter(k => new Date(k.date).toDateString() === today);
+            const xarajat = kassaToday.filter(k => k.type === 'out').reduce((a,b) => a + b.sum, 0);
+            
+            document.getElementById('st-day').innerText = savdo.toLocaleString();
+            document.getElementById('st-exp').innerText = xarajat.toLocaleString();
+            document.getElementById('st-profit').innerText = (savdo - xarajat).toLocaleString();
+            document.getElementById('st-cash').innerText = (savdo - xarajat).toLocaleString();
+        }
+
+        function addKassa(type) {
+            const desc = document.getElementById('k-desc').value;
+            const sum = parseInt(document.getElementById('k-sum').value);
+            if(!desc || !sum) return alert("To'liq kiriting");
+            db.kassa.push({desc, sum, type, date: new Date().toISOString(), user: user.name});
+            document.getElementById('k-desc').value = ""; document.getElementById('k-sum').value = "";
+            save();
+        }
+
+        function renderAdminMenu() {
+            const cont = document.getElementById('admin-menu-list');
+            cont.innerHTML = (db.menu || []).map((m, i) => `
+                <div class="item-row">
+                    <span style="${m.stop ? 'text-decoration:line-through; color:red' : ''}">${m.n} (${m.p.toLocaleString()})</span>
+                    <div>
+                        <button onclick="db.menu[${i}].stop = !db.menu[${i}].stop; save()" class="btn-w" style="padding:5px">${m.stop ? 'BOR' : 'TUGADI'}</button>
+                        ${user.role === 'admin' ? `<button onclick="db.menu.splice(${i},1); save()" class="btn-d" style="padding:5px">×</button>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addMenuItem() {
+            const n = document.getElementById('m-name').value;
+            const p = parseInt(document.getElementById('m-price').value);
+            if(n && p) { db.menu.push({n, p, stop: false}); save(); }
+        }
+
+        function addStaff() {
+            const n = document.getElementById('st-name').value;
+            const p = document.getElementById('st-pin').value;
+            const r = document.getElementById('st-role').value;
+            const t = document.getElementById('st-tg').value;
+            if(n && p.length === 4) { 
+                db.staff[p] = {name: n, role: r, tgId: t}; 
+                save(); 
+            }
+        }
+
+        function renderStaff() {
+            document.getElementById('staff-list').innerHTML = Object.keys(db.staff).map(p => `
+                <div class="item-row">
+                    <span><b>${db.staff[p].name}</b> (${db.staff[p].role})</span>
+                    ${(p !== '7777') ? `<button onclick="delete db.staff['${p}']; save()" class="btn-d" style="padding:5px">O'CHIRISH</button>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function renderKassaHistory() {
+            document.getElementById('kassa-history').innerHTML = (db.kassa || []).slice().reverse().map(k => `
+                <div class="item-row" style="color: ${k.type === 'in' ? 'green' : 'red'}">
+                    <span>${k.desc} (${k.user})</span>
+                    <b>${k.type === 'in' ? '+' : '-'}${k.sum.toLocaleString()}</b>
+                </div>
+            `).join('');
+        }
+
+        async function sendTg(chatId, text) {
+            try {
+                await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({chat_id: chatId, text: text, parse_mode: 'HTML'})
+                });
+            } catch(e) {}
+        }
+
+        function sendReportToTg() {
+            const msg = `📊 <b>HISOBOT</b>\nSana: ${new Date().toLocaleDateString()}\nSavdo: ${document.getElementById('st-day').innerText}\nFoyda: ${document.getElementById('st-profit').innerText}`;
+            sendTg(TG_CHAT_ID, msg);
+            alert("Yuborildi!");
+        }
+
+        function openAdmin() { document.getElementById('admin-panel').style.display = 'flex'; renderAdminAll(); }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; activeT = null; renderTables(); }
+        function filterTables(type) {
+            document.querySelectorAll('.card').forEach(c => {
+                c.style.display = (type === 'all' || c.dataset.type === type) ? 'block' : 'none';
+            });
+        }
+    </script>
+</body>
+</html>
+     
